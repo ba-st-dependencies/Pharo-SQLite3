@@ -497,6 +497,22 @@ SQLite3BaseConnectionTest >> testDate [
 ]
 
 { #category : #'tests - types' }
+SQLite3BaseConnectionTest >> testDateAcceptsOtherFormats [
+
+	| dates |
+
+	self executeInDB: 'create table x (xv date);'.
+	self executeInDB: 'insert into x values (''2015-04-01 10:11:12''), (''2015-04-01T10:11:12+00:00''), (''2015-4-1''), (''4/1/2015'')'.
+
+	dates := OrderedCollection new.
+	self withPreparedStatement: 'select xv from x' do: [ :statement |
+		statement basicExecute: [ :row | dates add: (row dateAt: 0) ] ].
+
+	self assert: dates size equals: 4.
+	dates do: [ :date | self assert: date equals: (Date year: 2015 month: 4 day: 1) ]
+]
+
+{ #category : #'tests - types' }
 SQLite3BaseConnectionTest >> testDateAndTime [
 
 	| data |
@@ -527,6 +543,30 @@ SQLite3BaseConnectionTest >> testDateAndTime [
 				assert: value seconds equals: 0
 			]
 		]
+]
+
+{ #category : #'tests - types' }
+SQLite3BaseConnectionTest >> testDateIsReadWithoutDeprecatedMessages [
+
+	| data deprecations |
+
+	data := Date year: 2015 month: 4 day: 1.
+	deprecations := OrderedCollection new.
+
+	self executeInDB: 'create table x (xv date);'.
+	self withPreparedStatement: 'insert into x values (?)' do: [ :statement |
+		statement at: 1 putDate: data.
+		statement step ].
+
+	self withPreparedStatement: 'select xv from x' do: [ :statement |
+		statement basicExecute: [ :row |
+			[ self assert: (row dateAt: 0) equals: data ]
+				on: Deprecation
+				do: [ :deprecation |
+					deprecations add: deprecation.
+					deprecation resume ] ] ].
+
+	self assert: deprecations isEmpty
 ]
 
 { #category : #'tests - columns' }
