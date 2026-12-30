@@ -268,7 +268,15 @@ SQLite3PreparedStatement >> dataValuesAvailable [
 { #category : #fetching }
 SQLite3PreparedStatement >> dateAt: aColumn [
 
-	^ Date fromString: ( self stringAt: aColumn )
+	"The dates are stored in the ISO format, and may be followed by the time.
+	Date class>>fromString: is deprecated, so use it only for the other formats that it supports."
+
+	| string |
+
+	string := self stringAt: aColumn.
+	^ [ Date readFrom: ( string truncateTo: 10 ) pattern: 'yyyy-mm-dd' ]
+		on: DateError
+		do: [ :error | error return: ( Date fromString: string ) ]
 ]
 
 { #category : #fetching }
